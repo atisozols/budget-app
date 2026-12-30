@@ -264,15 +264,20 @@ export default function DailySpendCard({
                   bar.spend === 0
                     ? "bg-muted-foreground/25"
                     : over
-                      ? "bg-amber-500/85"
-                      : "bg-primary",
+                      ? "bg-[#b23a6c]"
+                      : "bg-emerald-500",
                   bar.isToday && "opacity-60",
                   selectedKey === bar.dateKey &&
                     "ring-1 ring-inset ring-foreground/70",
                 )}
               >
                 {label && labelInside ? (
-                  <span className="pt-1 text-[8px] font-medium leading-none text-white/80 tabular-nums">
+                  <span
+                    className={cn(
+                      "pt-1 text-[8px] font-medium leading-none tabular-nums",
+                      over ? "text-white/90" : "text-emerald-950",
+                    )}
+                  >
                     {label}
                   </span>
                 ) : null}
