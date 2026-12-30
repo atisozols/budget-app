@@ -14,6 +14,17 @@ const TYPICAL_DAYS = 90;
 const GRID_WEEKS = 26;
 const CHART_HEIGHT = 96;
 const BAR_GAP = 1.4; // % of chart width
+/** Weekly strip colours, indexed by on-track days in the week (0 to 7). */
+const WEEK_COLORS = [
+  "#3a2352",
+  "#5a2a68",
+  "#852f72",
+  "#b23a6c",
+  "#d9535a",
+  "#ee7b4b",
+  "#f7a94c",
+  "#ffdb70",
+];
 
 interface Day extends RecentDay {
   /** Average daily spend over the 90 days before this day. */
@@ -35,6 +46,7 @@ export default function DailySpendCard({
   allowance: number | null;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
 
   const { days, grid, monthLabels, typical, streak, last7, prev7 } =
     useMemo(() => {
@@ -122,6 +134,22 @@ export default function DailySpendCard({
   const toggle = (key: string) =>
     setSelectedKey((current) => (current === key ? null : key));
   const onTrackDays = days.filter((d) => !d.isToday && d.underTypical).length;
+
+  // On-track days per week. Today isn't settled yet, so it never counts and
+  // its week stays "in progress".
+  const weeks = grid.map((week) => {
+    const settled = week.filter((d): d is Day => d !== null && !d.isToday);
+    return {
+      key: week[0]?.dateKey ?? "",
+      start: week[0]?.date ?? null,
+      onTrack: settled.filter((d) => d.underTypical).length,
+      settled: settled.length,
+      complete: settled.length === 7,
+    };
+  });
+  const weekLabel = (week: (typeof weeks)[number]) =>
+    `Week of ${week.start ? format(week.start, "MMM d") : ""}: ${week.onTrack} of ${week.settled} on track${week.complete ? "" : " so far"}`;
+  const selectedWeek = weeks.find((w) => w.key === selectedWeekKey);
 
   return (
     <div className="rounded-2xl bg-card p-4">
@@ -258,8 +286,10 @@ export default function DailySpendCard({
       <div className="mt-5">
         <div className="mb-2 flex items-baseline justify-between text-[10px] text-muted-foreground">
           <span className="uppercase tracking-wider">Last 6 months</span>
-          <span>
-            {onTrackDays} of {days.length - 1} days on track
+          <span aria-live="polite">
+            {selectedWeek
+              ? weekLabel(selectedWeek)
+              : `${onTrackDays} of ${days.length - 1} days on track`}
           </span>
         </div>
         <div
@@ -302,7 +332,50 @@ export default function DailySpendCard({
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-end gap-3 text-[9px] text-muted-foreground">
+        {/* Weekly mood: the more on-track days, the brighter the week */}
+        <div
+          className="mt-2 grid gap-[3px]"
+          style={{ gridTemplateColumns: `repeat(${grid.length}, minmax(0, 1fr))` }}
+        >
+          {weeks.map((week) => (
+            <button
+              key={week.key}
+              type="button"
+              onClick={() =>
+                setSelectedWeekKey((current) =>
+                  current === week.key ? null : week.key,
+                )
+              }
+              aria-label={weekLabel(week)}
+              aria-pressed={selectedWeekKey === week.key}
+              className={cn(
+                "h-5 w-full rounded-[3px]",
+                !week.complete &&
+                  "border border-dashed border-muted-foreground/50",
+                selectedWeekKey === week.key && "ring-1 ring-foreground",
+              )}
+              style={
+                week.complete
+                  ? { backgroundColor: WEEK_COLORS[week.onTrack] }
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+          <span className="mr-auto flex items-center gap-1">
+            week 0
+            <span className="flex gap-px" aria-hidden>
+              {WEEK_COLORS.map((color) => (
+                <span
+                  key={color}
+                  className="h-2 w-2 rounded-[2px]"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </span>
+            7
+          </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-500" /> at or under
             typical
