@@ -36,7 +36,7 @@ interface Day extends RecentDay {
  * Everyday one-off spending (no bills, tax or debt): the last two weeks as
  * bars, and half a year as a GitHub-style map. A day counts as "on track"
  * when it stays at or under what was typical at the time; the streak and the
- * dots use the same rule. Today is measured against today's allowance.
+ * dots and bars use the same rule. Today's allowance is only shown as text.
  */
 export default function DailySpendCard({
   transactions,
@@ -104,7 +104,6 @@ export default function DailySpendCard({
 
   const today = days[days.length - 1];
   const bars = days.slice(-BAR_DAYS);
-  const todayTarget = allowance && allowance > 0 ? allowance : typical;
   const maxSpend = Math.max(
     ...bars.map((b) => Math.max(b.spend, b.typical)),
     1,
@@ -226,7 +225,7 @@ export default function DailySpendCard({
               ? Math.max((bar.spend / maxSpend) * 100, 4)
               : (4 / CHART_HEIGHT) * 100;
           const barPx = (heightPct / 100) * CHART_HEIGHT;
-          const over = bar.isToday ? bar.spend > todayTarget : !bar.underTypical;
+          const over = !bar.underTypical;
           const label =
             bar.spend > 0
               ? bar.spend >= 1000
@@ -260,7 +259,7 @@ export default function DailySpendCard({
                     : over
                       ? "bg-[#1b4a3b]"
                       : "bg-emerald-500",
-                  bar.isToday && "opacity-60",
+                  bar.isToday && !over && "opacity-60",
                   selectedKey === bar.dateKey &&
                     "ring-1 ring-inset ring-foreground/70",
                 )}
