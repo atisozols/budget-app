@@ -109,7 +109,6 @@ export default function DailySpendCard({
     ...bars.map((b) => Math.max(b.spend, b.typical)),
     1,
   );
-  const underTarget = today.spend <= todayTarget;
 
   // Bar gaps in % of chart width. Percent margins let the typical line be
   // drawn as one path that lines up with the bars.
@@ -159,12 +158,7 @@ export default function DailySpendCard({
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
             Today · one-off
           </div>
-          <div
-            className={cn(
-              "text-2xl font-bold tabular-nums",
-              underTarget ? "text-foreground" : "text-amber-400",
-            )}
-          >
+          <div className="text-2xl font-bold tabular-nums text-foreground">
             {formatCurrency(today.spend)}
           </div>
           <div className="text-[11px] text-muted-foreground">
