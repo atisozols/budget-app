@@ -32,7 +32,7 @@ import {
   type HomeCardPreference,
   normalizeHomeCards,
 } from "@/lib/homeCards";
-import { useCreditDebt, useTaxYear } from "@/lib/useFinance";
+import { useCreditDebt, useTaxToPay } from "@/lib/useFinance";
 import { buildCategoryIndex } from "@/lib/categories";
 import QuickPicksEditor from "@/components/QuickPicksEditor";
 
@@ -107,7 +107,7 @@ export default function SettingsPage() {
     year,
     settings: liveSettings,
   } = useAppData();
-  const tax = useTaxYear(year);
+  const allTax = useTaxToPay();
   const credit = useCreditDebt();
   const [settings, setSettings] = useState<SettingsType | null>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -526,7 +526,7 @@ export default function SettingsPage() {
   }
 
   const parsedBalance = parseFloat(currentBalance) || 0;
-  const taxToPay = Math.max(0, tax.outstanding);
+  const taxToPay = allTax.total;
   const netPosition = parsedBalance - taxToPay - credit.outstanding;
 
   return (

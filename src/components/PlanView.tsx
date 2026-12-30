@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, PiggyBank, Target } from "lucide-react";
+import { Check, ChevronDown, PiggyBank, Target } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useAppData } from "@/lib/AppDataContext";
 import { useSpendable } from "@/lib/useFinance";
@@ -10,6 +10,7 @@ import { monthKeyLabel } from "@/lib/dates";
 import SpendableCard from "@/components/SpendableCard";
 import BudgetsPanel from "@/components/BudgetsPanel";
 import BillsChecklist from "@/components/BillsChecklist";
+import MonthReviewCard from "@/components/MonthReviewCard";
 import AmountInput from "@/components/AmountInput";
 
 type PlanTab = "overview" | "budgets" | "bills";
@@ -88,6 +89,8 @@ export default function PlanView({
 }) {
   const [tab, setTab] = useState<PlanTab>(initialTab);
   const spendable = useSpendable();
+  const [reviewKey, setReviewKey] = useState<string | null>(null);
+  const reviewed = spendable.history.find((m) => m.monthKey === reviewKey);
   const hits = spendable.history.filter((m) => m.vsGoal >= 0).length;
   const keptTotal = spendable.history.reduce((s, m) => s + m.kept, 0);
 
@@ -155,11 +158,24 @@ export default function PlanView({
               </div>
               <div className="mt-3 space-y-1.5">
                 {spendable.history.map((month) => (
-                  <div
+                  <button
                     key={month.monthKey}
-                    className="flex items-center justify-between text-xs"
+                    type="button"
+                    onClick={() =>
+                      setReviewKey((k) => (k === month.monthKey ? null : month.monthKey))
+                    }
+                    aria-expanded={reviewKey === month.monthKey}
+                    className="flex w-full items-center justify-between py-1.5 text-xs"
                   >
-                    <span>{monthKeyLabel(month.monthKey)}</span>
+                    <span className="flex items-center gap-1">
+                      {monthKeyLabel(month.monthKey)}
+                      <ChevronDown
+                        className={cn(
+                          "h-3 w-3 text-muted-foreground transition-transform",
+                          reviewKey === month.monthKey && "rotate-180",
+                        )}
+                      />
+                    </span>
                     <span
                       className={cn(
                         "tabular-nums font-medium",
@@ -168,10 +184,17 @@ export default function PlanView({
                     >
                       kept {formatCurrency(month.kept)}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
+          ) : null}
+          {reviewed ? (
+            <MonthReviewCard
+              key={reviewed.monthKey}
+              month={reviewed}
+              goal={spendable.goal}
+            />
           ) : null}
           <div className="rounded-2xl border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">
             <span className="font-medium text-foreground">How it works:</span>{" "}

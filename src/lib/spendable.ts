@@ -20,6 +20,7 @@ import {
   type TaxRates,
   type TaxYearSummary,
 } from "@/lib/tax";
+import { spendDays } from "@/lib/spendInsights";
 
 // Spendable: how much is left to spend this month while still keeping the
 // savings goal. Saving isn't a transaction — it's the headroom left over.
@@ -78,8 +79,16 @@ export interface SpendableResult {
   spent: number; // non-bill, non-tax spending this month
   left: number;
   perDay: number;
-  /** Daily allowance as it stood at the start of today. */
+  /**
+   * What today can take: an even share of what was left at the start of the
+   * day, but never more than a typical day. Otherwise the last days of a good
+   * month would "allow" money that should carry over.
+   */
   allowanceToday: number;
+  /** Everyday one-off spending today (what the daily card shows). */
+  oneOffToday: number;
+  /** What carries into next month if every day stays within the allowance. */
+  carryForward: number;
   spentToday: number;
   daysLeft: number;
   daysInMonth: number;
@@ -285,6 +294,20 @@ export function computeSpendable(params: {
   const dayOfMonth = today.getDate();
   const daysLeft = daysInMonth - dayOfMonth + 1;
 
+  const [todaySpend] = spendDays(transactions, 1, settings?.noSpendDays);
+  const evenShare = Math.max(0, (left + spentToday) / daysLeft);
+  const allowanceToday =
+    todaySpend.typical > 0 ? Math.min(evenShare, todaySpend.typical) : evenShare;
+  // Income that hasn't arrived can't carry over yet.
+  const pendingAfterTax = expected.reduce((s, e) => s + e.afterTax, 0);
+  const carryForward = Math.max(
+    0,
+    left -
+      pendingAfterTax -
+      Math.max(0, allowanceToday - todaySpend.spend) -
+      allowanceToday * (daysLeft - 1),
+  );
+
   return {
     monthKey: currentMonth,
     goal,
@@ -303,7 +326,9 @@ export function computeSpendable(params: {
     spent,
     left,
     perDay: left > 0 ? left / daysLeft : 0,
-    allowanceToday: Math.max(0, (left + spentToday) / daysLeft),
+    allowanceToday,
+    oneOffToday: todaySpend.spend,
+    carryForward,
     spentToday,
     daysLeft,
     daysInMonth,

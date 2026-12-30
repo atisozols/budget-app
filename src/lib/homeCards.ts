@@ -1,13 +1,12 @@
 export type HomeCardId =
+  | "runway"
   | "spendable"
   | "budgets"
   | "balance-overview"
   | "daily-spend"
   | "month-forecast"
   | "category-trends"
-  | "balance-chart"
-  | "activity-grid"
-  | "health-score";
+  | "balance-chart";
 
 export interface HomeCardPreference {
   id: HomeCardId;
@@ -22,6 +21,12 @@ export interface HomeCardDefinition {
 }
 
 export const HOME_CARD_DEFINITIONS: HomeCardDefinition[] = [
+  {
+    id: "runway",
+    title: "Runway",
+    description: "How many months you could live without income",
+    defaultEnabled: true,
+  },
   {
     id: "spendable",
     title: "Left to Spend",
@@ -62,18 +67,6 @@ export const HOME_CARD_DEFINITIONS: HomeCardDefinition[] = [
     id: "balance-chart",
     title: "Balance Chart",
     description: "Running balance over the year",
-    defaultEnabled: false,
-  },
-  {
-    id: "activity-grid",
-    title: "Activity Grid",
-    description: "Below-average spend days, GitHub style",
-    defaultEnabled: false,
-  },
-  {
-    id: "health-score",
-    title: "Financial Health",
-    description: "Composite score from income, spending, savings and debt",
     defaultEnabled: false,
   },
 ];
@@ -121,9 +114,10 @@ export function normalizeHomeCards(value: unknown): HomeCardPreference[] {
   }
 
   for (const fallback of DEFAULT_HOME_CARDS) {
-    if (!seen.has(fallback.id)) {
-      normalized.push({ ...fallback });
-    }
+    if (seen.has(fallback.id)) continue;
+    // Runway is the headline, so saved layouts get it at the top.
+    if (fallback.id === "runway") normalized.unshift({ ...fallback });
+    else normalized.push({ ...fallback });
   }
 
   return normalized;

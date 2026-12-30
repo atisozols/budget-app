@@ -59,6 +59,10 @@ export interface SettingsType {
   savingsStartMonth?: string;
   budgets: BudgetEntry[];
   quickPicks: QuickPick[];
+  /** Days ("YYYY-MM-DD") marked as "spent nothing". */
+  noSpendDays?: string[];
+  /** Closing note per month ("YYYY-MM"); a key means the month is closed. */
+  monthNotes?: Record<string, string>;
 }
 
 /** A pinned shortcut in the add-transaction sheet. */

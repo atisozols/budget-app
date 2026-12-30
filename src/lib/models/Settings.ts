@@ -30,6 +30,8 @@ export interface ISettings extends Document {
     isWriteOff?: boolean;
     incomeType?: "bruto" | "neto";
   }[];
+  noSpendDays: string[];
+  monthNotes: Record<string, string>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -73,6 +75,8 @@ const SettingsSchema = new Schema<ISettings>(
         incomeType: { type: String, enum: ["bruto", "neto"] },
       },
     ],
+    noSpendDays: [{ type: String }],
+    monthNotes: { type: Schema.Types.Mixed, default: {} },
     homeCards: [
       {
         id: {

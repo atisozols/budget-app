@@ -18,6 +18,7 @@ const FIELD_DEFAULTS: Record<string, unknown> = {
   savingsGoal: 0,
   budgets: [],
   quickPicks: [],
+  noSpendDays: [],
 };
 
 function withDefaults(doc: Record<string, unknown>) {
@@ -160,6 +161,9 @@ export async function PUT(request: NextRequest) {
     const body = { ...(await request.json()) } as Record<string, unknown>;
     delete body._id;
     delete body.userId;
+    // These only change through /api/checkins.
+    delete body.noSpendDays;
+    delete body.monthNotes;
     if (body.homeCards !== undefined) {
       body.homeCards = normalizeHomeCards(body.homeCards);
     }

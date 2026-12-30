@@ -6,11 +6,14 @@ import { ArrowDown, ArrowUp, Flame, X } from "lucide-react";
 import { format } from "date-fns";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { TransactionType } from "@/lib/types";
-import { recentSpendDays, type RecentDay } from "@/lib/spendInsights";
+import {
+  NO_SPEND_RULE_START,
+  spendDays,
+  type SpendDay as Day,
+} from "@/lib/spendInsights";
 import { MONTH_SHORT, logicalToday } from "@/lib/dates";
 
 const BAR_DAYS = 14;
-const TYPICAL_DAYS = 90;
 const GRID_WEEKS = 26;
 const CHART_HEIGHT = 96;
 const BAR_GAP = 1.4; // % of chart width
@@ -26,12 +29,6 @@ const WEEK_COLORS = [
   "#ffdb70",
 ];
 
-interface Day extends RecentDay {
-  /** Average daily spend over the 90 days before this day. */
-  typical: number;
-  underTypical: boolean;
-}
-
 /**
  * Everyday one-off spending (no bills, tax or debt): the last two weeks as
  * bars, and half a year as a GitHub-style map. A day counts as "on track"
@@ -41,9 +38,13 @@ interface Day extends RecentDay {
 export default function DailySpendCard({
   transactions,
   allowance,
+  noSpendDays,
+  onMarkNoSpend,
 }: {
   transactions: TransactionType[];
   allowance: number | null;
+  noSpendDays: string[];
+  onMarkNoSpend: (dateKey: string, marked: boolean) => Promise<void>;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
@@ -53,23 +54,13 @@ export default function DailySpendCard({
       // Monday-first week; the grid ends with the current week.
       const todayIndexInWeek = (logicalToday().getDay() + 6) % 7;
       const gridDays = (GRID_WEEKS - 1) * 7 + todayIndexInWeek + 1;
-      const raw = recentSpendDays(transactions, gridDays + TYPICAL_DAYS);
-
-      // Trailing 90-day average before each day (prefix sums).
-      const prefix = [0];
-      for (const d of raw) prefix.push(prefix[prefix.length - 1] + d.spend);
-      const withTypical: Day[] = raw.map((d, i) => {
-        const from = Math.max(0, i - TYPICAL_DAYS);
-        const count = i - from;
-        const typical = count > 0 ? (prefix[i] - prefix[from]) / count : 0;
-        return { ...d, typical, underTypical: count > 0 && d.spend <= typical };
-      });
-
-      const days = withTypical.slice(-gridDays);
+      const days = spendDays(transactions, gridDays, noSpendDays);
       const today = days[days.length - 1];
 
       let streak = 0;
       for (let i = days.length - 2; i >= 0; i--) {
+        // A day that wasn't logged neither adds to the streak nor ends it.
+        if (!days[i].logged) continue;
         if (!days[i].underTypical) break;
         streak++;
       }
@@ -100,7 +91,24 @@ export default function DailySpendCard({
         last7,
         prev7,
       };
-    }, [transactions]);
+    }, [transactions, noSpendDays]);
+
+  const [marking, setMarking] = useState(false);
+  const [markFailed, setMarkFailed] = useState(false);
+  const mark = async (key: string, marked: boolean) => {
+    setMarking(true);
+    setMarkFailed(false);
+    try {
+      await onMarkNoSpend(key, marked);
+    } catch {
+      setMarkFailed(true);
+    } finally {
+      setMarking(false);
+    }
+  };
+  // Oldest first, so a gap of a few days is cleared in order.
+  const unlogged = days.slice(-14).find((d) => !d.logged && !d.isToday);
+  const hasUnlogged = days.some((d) => !d.logged && !d.isToday);
 
   const today = days[days.length - 1];
   const bars = days.slice(-BAR_DAYS);
@@ -317,6 +325,8 @@ export default function DailySpendCard({
                       "aspect-square w-full rounded-full transition-transform",
                       day.isToday
                         ? "bg-transparent ring-1 ring-inset ring-foreground/70"
+                        : !day.logged
+                          ? "border border-dashed border-muted-foreground/80!"
                         : day.underTypical
                           ? "bg-emerald-500 shadow-[0_0_4px_rgba(34,197,94,0.25)]"
                           : "bg-emerald-500/20",
@@ -349,7 +359,7 @@ export default function DailySpendCard({
               className={cn(
                 "h-5 w-full rounded-[3px]",
                 !week.complete &&
-                  "border border-dashed border-muted-foreground/50",
+                  "border border-dashed border-muted-foreground/60!",
                 selectedWeekKey === week.key && "ring-1 ring-foreground",
               )}
               style={
@@ -381,8 +391,35 @@ export default function DailySpendCard({
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-500/20" /> over
           </span>
+          {hasUnlogged ? (
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full border border-dashed border-muted-foreground/80!" />{" "}
+              not logged
+            </span>
+          ) : null}
         </div>
       </div>
+
+      {unlogged ? (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-secondary/60 py-2 pl-3 pr-2">
+          <span className="text-xs">
+            Nothing logged on {format(unlogged.date, "EEE, MMM d")}
+          </span>
+          <button
+            type="button"
+            disabled={marking}
+            onClick={() => mark(unlogged.dateKey, true)}
+            className="shrink-0 rounded-lg bg-background px-3 py-2 text-xs font-medium disabled:opacity-50"
+          >
+            Spent nothing
+          </button>
+        </div>
+      ) : null}
+      {markFailed ? (
+        <div role="alert" className="mt-2 text-xs text-red-400">
+          That didn&apos;t save. Check your connection and try again.
+        </div>
+      ) : null}
 
       {/* Selected day */}
       <AnimatePresence initial={false}>
@@ -413,8 +450,27 @@ export default function DailySpendCard({
                 </button>
               </div>
               {selectedDay.transactions.length === 0 ? (
-                <div className="py-2 text-center text-xs text-muted-foreground">
-                  Nothing spent
+                <div className="flex items-center justify-between gap-3 py-1 text-xs text-muted-foreground">
+                  <span>
+                    {selectedDay.noSpend
+                      ? "Marked as spent nothing"
+                      : selectedDay.logged && !selectedDay.isToday
+                        ? "No one-off spending"
+                        : "Nothing logged"}
+                  </span>
+                  {selectedDay.dateKey >= NO_SPEND_RULE_START &&
+                  (selectedDay.noSpend ||
+                    selectedDay.isToday ||
+                    !selectedDay.logged) ? (
+                    <button
+                      type="button"
+                      disabled={marking}
+                      onClick={() => mark(selectedDay.dateKey, !selectedDay.noSpend)}
+                      className="shrink-0 rounded-lg bg-secondary px-3 py-2 font-medium text-foreground disabled:opacity-50"
+                    >
+                      {selectedDay.noSpend ? "Undo" : "Spent nothing"}
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 selectedDay.transactions.map((tx) => (

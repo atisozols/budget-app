@@ -18,26 +18,26 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { useAppData } from "@/lib/AppDataContext";
 import {
   useCreditDebt,
+  useRunway,
   useSpendable,
-  useTaxYear,
+  useTaxToPay,
 } from "@/lib/useFinance";
 import { normalizeHomeCards, type HomeCardId } from "@/lib/homeCards";
 import {
   computeCategoryTrends,
   computeMonthForecast,
-  computeHealthScore,
 } from "@/lib/insights";
-import { buildSpendWidgetDailySeries } from "@/lib/spendInsights";
 import { budgetProgress } from "@/lib/budgets";
 import { balanceSeries, currentBalance } from "@/lib/balance";
 import { categoryLabel } from "@/lib/categories";
 import { logicalToday } from "@/lib/dates";
 import SpendableCard from "@/components/SpendableCard";
 import DailySpendCard from "@/components/DailySpendCard";
-import ActivityGrid from "@/components/ActivityGrid";
+import VerdictLine from "@/components/VerdictLine";
+import RunwayCard from "@/components/RunwayCard";
+import MonthReviewCard from "@/components/MonthReviewCard";
 import CategoryTrendsCard from "@/components/CategoryTrendsCard";
 import MonthForecastCard from "@/components/MonthForecastCard";
-import HealthScoreCard from "@/components/HealthScoreCard";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -136,28 +136,26 @@ function BudgetsSummary() {
 export default function Home() {
   const {
     allTransactions,
-    transactions,
     settings,
     recurring,
     categoryIndex,
     year,
+    refetchSettings,
   } = useAppData();
   const spendable = useSpendable();
-  const tax = useTaxYear(year);
+  const tax = useTaxToPay();
+  const runway = useRunway();
   const credit = useCreditDebt();
 
   const balance = useMemo(
     () => currentBalance(allTransactions, settings),
     [allTransactions, settings],
   );
-  const taxToPay = Math.max(0, tax.outstanding);
+  const taxToPay = tax.total;
+  const owedYears = tax.years.filter((y) => y.outstanding > 0);
   const totalDebt = taxToPay + credit.outstanding;
   const aboveWater = balance - totalDebt;
 
-  const series = useMemo(
-    () => buildSpendWidgetDailySeries(transactions, year),
-    [transactions, year],
-  );
   const balanceLine = useMemo(
     () => balanceSeries(allTransactions, settings, year),
     [allTransactions, settings, year],
@@ -170,22 +168,30 @@ export default function Home() {
     () => computeMonthForecast(allTransactions, recurring, categoryIndex),
     [allTransactions, recurring, categoryIndex],
   );
-  const health = useMemo(
-    () =>
-      computeHealthScore({
-        transactions: allTransactions,
-        dailySeries: series,
-        totalDebt,
-        yearTaxOwed: tax.owed,
-        index: categoryIndex,
-      }),
-    [allTransactions, series, totalDebt, tax.owed, categoryIndex],
-  );
-
   const cards = normalizeHomeCards(settings?.homeCards);
+
+  // The first week of a month opens with closing the last one.
+  const lastMonth = spendable.history[spendable.history.length - 1];
+  const showReview =
+    lastMonth !== undefined &&
+    spendable.dayOfMonth <= 7 &&
+    settings?.monthNotes?.[lastMonth.monthKey] === undefined;
+
+  const markNoSpend = async (dateKey: string, marked: boolean) => {
+    const res = await fetch("/api/checkins", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ noSpendDay: dateKey, marked }),
+    });
+    if (!res.ok) throw new Error("Not saved");
+    await refetchSettings();
+  };
 
   const renderCard = (cardId: HomeCardId) => {
     switch (cardId) {
+      case "runway":
+        return runway ? <RunwayCard runway={runway} /> : null;
+
       case "spendable":
         return <SpendableCard result={spendable} />;
 
@@ -249,7 +255,9 @@ export default function Home() {
                   {formatCurrency(taxToPay)}
                 </div>
                 <div className="text-[9px] text-muted-foreground/60">
-                  {year} · {formatCurrency(tax.paid)} paid
+                  {owedYears.length === 1 && owedYears[0].paid > 0
+                    ? `${owedYears[0].year} · ${formatCurrency(owedYears[0].paid)} paid`
+                    : owedYears.map((y) => y.year).join(" + ")}
                 </div>
               </Link>
               <div>
@@ -272,6 +280,8 @@ export default function Home() {
           <DailySpendCard
             transactions={allTransactions}
             allowance={spendable.hasGoal ? spendable.allowanceToday : null}
+            noSpendDays={settings?.noSpendDays ?? []}
+            onMarkNoSpend={markNoSpend}
           />
         );
 
@@ -328,11 +338,6 @@ export default function Home() {
           </div>
         );
 
-      case "activity-grid":
-        return <ActivityGrid transactions={transactions} year={year} />;
-
-      case "health-score":
-        return <HealthScoreCard health={health} />;
     }
   };
 
@@ -346,6 +351,14 @@ export default function Home() {
       }}
       className="space-y-4"
     >
+      <motion.div variants={itemVariants}>
+        <VerdictLine result={spendable} />
+      </motion.div>
+      {showReview ? (
+        <motion.div variants={itemVariants}>
+          <MonthReviewCard month={lastMonth} goal={spendable.goal} />
+        </motion.div>
+      ) : null}
       {cards.map((card) => {
         if (!card.enabled) return null;
         const content = renderCard(card.id);

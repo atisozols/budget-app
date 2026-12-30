@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Compass, Hourglass } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
-import { monthKeyLabel, MONTH_NAMES } from "@/lib/dates";
+import { monthKeyLabel, MONTH_NAMES, shiftMonthKey } from "@/lib/dates";
 import type { SpendableResult } from "@/lib/spendable";
 
 function Row({
@@ -94,6 +94,8 @@ export default function SpendableCard({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const monthName = MONTH_NAMES[Number(result.monthKey.slice(5, 7)) - 1];
+  const nextMonthName =
+    MONTH_NAMES[Number(shiftMonthKey(result.monthKey, 1).slice(5, 7)) - 1];
   const isOver = result.left < 0;
   const keptIfOver = result.goal - result.overPlan;
 
@@ -160,10 +162,17 @@ export default function SpendableCard({
           {!isOver ? (
             <>
               <span className="font-semibold text-foreground">
-                {formatCurrency(result.perDay)}/day
+                {result.daysLeft === 1
+                  ? `${formatCurrency(result.allowanceToday)} for today`
+                  : `${formatCurrency(result.allowanceToday)}/day for ${result.daysLeft} days`}
               </span>{" "}
-              for {result.daysLeft} day{result.daysLeft === 1 ? "" : "s"} ·{" "}
-              {formatCurrency(result.goal)} goal kept aside
+              · {formatCurrency(result.goal)} goal kept aside
+              {result.carryForward >= 1 ? (
+                <span className="mt-0.5 block">
+                  Stick to that and {formatCurrency(result.carryForward)} carries
+                  into {nextMonthName}
+                </span>
+              ) : null}
             </>
           ) : keptIfOver >= 0 ? (
             <span className="text-amber-300">

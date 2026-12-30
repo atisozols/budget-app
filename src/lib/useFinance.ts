@@ -8,6 +8,9 @@ import {
   type CategoryIndex,
   isDebtRepayment,
 } from "@/lib/categories";
+import { currentBalance } from "@/lib/balance";
+import { logicalToday } from "@/lib/dates";
+import { computeRunway, monthlyLivingCost } from "@/lib/runway";
 import type { SettingsType, TransactionType } from "@/lib/types";
 
 export function useTaxRates() {
@@ -37,6 +40,44 @@ export function useTaxYear(year: number) {
   return useMemo(
     () => computeTaxYear(allTransactions, year, categoryIndex, rates),
     [allTransactions, categoryIndex, rates, year],
+  );
+}
+
+// The first year with complete records; earlier years aren't owed from here.
+const FIRST_TAX_YEAR = 2026;
+
+/**
+ * Tax still to pay for this year and any earlier one. A year's tax is due
+ * the spring after it, so it has to stay owed past January 1.
+ */
+export function useTaxToPay() {
+  const { allTransactions, categoryIndex } = useAppData();
+  const rates = useTaxRates();
+  return useMemo(() => {
+    const currentYear = logicalToday().getFullYear();
+    const years: { year: number; outstanding: number; paid: number }[] = [];
+    for (let year = Math.min(FIRST_TAX_YEAR, currentYear); year <= currentYear; year++) {
+      const tax = computeTaxYear(allTransactions, year, categoryIndex, rates);
+      const outstanding = Math.max(0, tax.outstanding);
+      if (outstanding > 0 || year === currentYear) {
+        years.push({ year, outstanding, paid: tax.paid });
+      }
+    }
+    return { years, total: years.reduce((s, y) => s + y.outstanding, 0) };
+  }, [allTransactions, categoryIndex, rates]);
+}
+
+export function useRunway() {
+  const { allTransactions, settings, categoryIndex } = useAppData();
+  const tax = useTaxToPay();
+  const credit = useCreditDebt();
+  return useMemo(
+    () =>
+      computeRunway(
+        currentBalance(allTransactions, settings) - tax.total - credit.outstanding,
+        monthlyLivingCost(allTransactions, categoryIndex),
+      ),
+    [allTransactions, settings, categoryIndex, tax.total, credit.outstanding],
   );
 }
 
