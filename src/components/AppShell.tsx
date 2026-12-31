@@ -26,7 +26,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div
             className="max-w-lg mx-auto w-full px-4"
             style={{
-              paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
+              paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.75rem)",
             }}
           >
             <main

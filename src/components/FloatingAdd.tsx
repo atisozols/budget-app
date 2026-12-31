@@ -97,7 +97,7 @@ export default function FloatingAdd() {
               <div className="mx-auto flex h-full w-full max-w-lg flex-col px-4">
                 <div
                   className="flex items-center justify-between py-3"
-                  style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
+                  style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.75rem)" }}
                 >
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <span
