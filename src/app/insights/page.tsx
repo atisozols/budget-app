@@ -35,7 +35,7 @@ import {
   type PeriodKind,
   type SpendFilter,
 } from "@/lib/periodInsights";
-import { computeTaxYear } from "@/lib/tax";
+import { FIRST_TAX_YEAR, computeTaxYear } from "@/lib/tax";
 import { isTaxPayment } from "@/lib/categories";
 import {
   dateKeyToDate,
@@ -47,6 +47,7 @@ import {
   txDateKey,
   txMonthKey,
 } from "@/lib/dates";
+import TaxSettleCard from "@/components/TaxSettleCard";
 import TaxCard from "@/components/insights/TaxCard";
 
 const FILTERS: { id: SpendFilter; label: string }[] = [
@@ -768,6 +769,10 @@ export default function InsightsPage() {
       </div>
 
       {/* Tax */}
+      {period.year >= FIRST_TAX_YEAR &&
+      period.year < logicalToday().getFullYear() ? (
+        <TaxSettleCard key={period.year} year={period.year} />
+      ) : null}
       <TaxCard
         year={period.year}
         highlightMonth={kind === "month" ? period.index : undefined}

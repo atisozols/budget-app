@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface AmountInputProps {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -11,6 +12,7 @@ interface AmountInputProps {
 }
 
 export default function AmountInput({
+  id,
   value,
   onChange,
   className,
@@ -30,6 +32,7 @@ export default function AmountInput({
 
   return (
     <input
+      id={id}
       ref={inputRef}
       type="text"
       inputMode="numeric"

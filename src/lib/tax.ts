@@ -1,4 +1,4 @@
-import type { SettingsType, TransactionType } from "@/lib/types";
+import type { SettingsType, TaxFinal, TransactionType } from "@/lib/types";
 import { type CategoryIndex, isTaxPayment } from "@/lib/categories";
 import { txDateKey } from "@/lib/dates";
 
@@ -49,6 +49,9 @@ export function isBrutoIncome(t: TransactionType) {
 export function isDeductibleWriteOff(t: TransactionType, index: CategoryIndex) {
   return t.type === "expense" && t.isWriteOff && !isTaxPayment(t, index);
 }
+
+/** The first year with complete records; earlier years count as settled. */
+export const FIRST_TAX_YEAR = 2026;
 
 /** Which year's tax a payment settles. */
 export function taxYearOf(t: TransactionType) {
@@ -155,6 +158,19 @@ export function computeTaxYear(
     brutoIncomes,
     writeOffItems,
   };
+}
+
+/**
+ * What's still to pay for a year: the accountant's number minus payments
+ * entered since, or the estimate while there is no such number.
+ */
+export function taxOutstanding(summary: TaxYearSummary, final?: TaxFinal) {
+  if (!final) return summary.outstanding;
+  const since = new Date(final.setAt).getTime();
+  const paidSince = summary.payments
+    .filter((t) => new Date(t.createdAt ?? t.date).getTime() > since)
+    .reduce((s, t) => s + t.amount, 0);
+  return final.amount - paidSince;
 }
 
 /** Tax to set aside for one calendar month ("YYYY-MM"). */

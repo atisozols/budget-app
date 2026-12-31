@@ -814,7 +814,7 @@ export default function SettingsPage() {
 
             <div className="rounded-xl bg-secondary/50 p-3 text-xs text-muted-foreground">
               <div className="flex items-center justify-between">
-                <span>Tax to pay ({year})</span>
+                <span>Tax to pay</span>
                 <span className="font-semibold text-orange-400 tabular-nums">
                   {formatCurrency(taxToPay)}
                 </span>

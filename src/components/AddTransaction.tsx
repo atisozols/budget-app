@@ -6,6 +6,8 @@ import { Calendar, Check, ChevronLeft, Delete, FileText, X } from "lucide-react"
 import { cn, formatCurrency } from "@/lib/utils";
 import { IncomeType } from "@/lib/types";
 import { useAppData } from "@/lib/AppDataContext";
+import { FIRST_TAX_YEAR } from "@/lib/tax";
+import { useTaxYear } from "@/lib/useFinance";
 import CategoryPicker from "@/components/CategoryPicker";
 import { FieldLabel, Pill, Segmented, Switch } from "@/components/ui";
 import { categoryLabel } from "@/lib/categories";
@@ -100,7 +102,13 @@ export default function AddTransaction({
     : undefined;
   const isTaxCategory = Boolean(selectedCategory?.isTax);
   const dateYear = Number(date.slice(0, 4));
-  const effectiveTaxYear = taxYear ?? dateYear;
+  // Until last year's tax is settled, a payment is most likely for it.
+  const lastTaxYear = useTaxYear(dateYear - 1);
+  const effectiveTaxYear =
+    taxYear ??
+    (dateYear > FIRST_TAX_YEAR && lastTaxYear.outstanding > 0.005
+      ? dateYear - 1
+      : dateYear);
   const numericAmount = parseFloat(amount || "0");
 
   // Past descriptions → how they were logged last time.

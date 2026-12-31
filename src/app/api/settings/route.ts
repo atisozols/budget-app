@@ -164,6 +164,7 @@ export async function PUT(request: NextRequest) {
     // These only change through /api/checkins.
     delete body.noSpendDays;
     delete body.monthNotes;
+    delete body.taxFinals;
     if (body.homeCards !== undefined) {
       body.homeCards = normalizeHomeCards(body.homeCards);
     }

@@ -32,6 +32,7 @@ export interface ISettings extends Document {
   }[];
   noSpendDays: string[];
   monthNotes: Record<string, string>;
+  taxFinals: Record<string, { amount: number; estimate: number; setAt: Date }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -77,6 +78,7 @@ const SettingsSchema = new Schema<ISettings>(
     ],
     noSpendDays: [{ type: String }],
     monthNotes: { type: Schema.Types.Mixed, default: {} },
+    taxFinals: { type: Schema.Types.Mixed, default: {} },
     homeCards: [
       {
         id: {

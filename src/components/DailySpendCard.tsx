@@ -11,7 +11,13 @@ import {
   spendDays,
   type SpendDay as Day,
 } from "@/lib/spendInsights";
-import { MONTH_SHORT, logicalToday } from "@/lib/dates";
+import { streakBeforeToday, streakChange } from "@/lib/streak";
+import {
+  MONTH_SHORT,
+  dateKeyToDate,
+  logicalToday,
+  txDateKey,
+} from "@/lib/dates";
 
 const BAR_DAYS = 14;
 const GRID_WEEKS = 26;
@@ -32,8 +38,8 @@ const WEEK_COLORS = [
 /**
  * Everyday one-off spending (no bills, tax or debt): the last two weeks as
  * bars, and half a year as a GitHub-style map. A day counts as "on track"
- * when it stays at or under what was typical at the time; the streak and the
- * dots and bars use the same rule. Today's allowance is only shown as text.
+ * when it stays at or under what was typical at the time; dots and bars use
+ * the same rule, and the streak shrinks by how far over a day went. Today's allowance is only shown as text.
  */
 export default function DailySpendCard({
   transactions,
@@ -49,7 +55,7 @@ export default function DailySpendCard({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
 
-  const { days, grid, monthLabels, typical, streak, last7, prev7 } =
+  const { days, grid, monthLabels, typical, streak, todayChange, last7, prev7 } =
     useMemo(() => {
       // Monday-first week; the grid ends with the current week.
       const todayIndexInWeek = (logicalToday().getDay() + 6) % 7;
@@ -57,13 +63,17 @@ export default function DailySpendCard({
       const days = spendDays(transactions, gridDays, noSpendDays);
       const today = days[days.length - 1];
 
-      let streak = 0;
-      for (let i = days.length - 2; i >= 0; i--) {
-        // A day that wasn't logged neither adds to the streak nor ends it.
-        if (!days[i].logged) continue;
-        if (!days[i].underTypical) break;
-        streak++;
-      }
+      // The streak runs from the first day on record, not just this window.
+      const firstKey = transactions.reduce((first, t) => {
+        const key = txDateKey(t.date);
+        return key < first ? key : first;
+      }, today.dateKey);
+      const span =
+        Math.round(
+          (today.date.getTime() - dateKeyToDate(firstKey).getTime()) / 86_400_000,
+        ) + 1;
+      const streak = streakBeforeToday(spendDays(transactions, span, noSpendDays));
+      const todayChange = Math.max(streakChange(today), -streak);
 
       // Columns of 7 (Mon → Sun), padded at the end of the current week.
       const cells: (Day | null)[] = [...days];
@@ -88,6 +98,7 @@ export default function DailySpendCard({
         monthLabels,
         typical: today.typical,
         streak,
+        todayChange,
         last7,
         prev7,
       };
@@ -183,6 +194,13 @@ export default function DailySpendCard({
               )}
             />
             {streak}-day streak
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            {todayChange > 0
+              ? "+1 if today stays under"
+              : todayChange < 0
+                ? `today costs ${-todayChange} day${todayChange === -1 ? "" : "s"}`
+                : "nothing to lose today"}
           </div>
           <div className="text-[11px] text-muted-foreground">
             7 days {formatCurrency(last7)}

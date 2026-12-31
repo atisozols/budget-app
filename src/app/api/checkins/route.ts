@@ -5,8 +5,9 @@ import Settings from "@/lib/models/Settings";
 import { getUserId } from "@/lib/auth";
 
 /**
- * Small notes about time rather than money: days marked "spent nothing" and
- * the closing note of a month. Each change is one atomic update.
+ * Small confirmations: days marked "spent nothing", the closing note of a
+ * month, and the accountant's number for a tax year. Each change is one
+ * atomic update.
  */
 export async function PATCH(request: NextRequest) {
   try {
@@ -31,6 +32,31 @@ export async function PATCH(request: NextRequest) {
     ) {
       const note = String(body.note ?? "").trim().slice(0, 500);
       update = { $set: { [`monthNotes.${body.closeMonth}`]: note } };
+    } else if (
+      Number.isInteger(body.taxYear) &&
+      Number(body.taxYear) >= 2000 &&
+      Number(body.taxYear) <= 2100
+    ) {
+      const path = `taxFinals.${body.taxYear}`;
+      if (body.amount === null) {
+        update = { $unset: { [path]: "" } };
+      } else if (
+        typeof body.amount === "number" &&
+        Number.isFinite(body.amount) &&
+        body.amount >= 0
+      ) {
+        const cents = (value: number) => Math.round(value * 100) / 100;
+        const estimate = Number(body.estimate);
+        update = {
+          $set: {
+            [path]: {
+              amount: cents(body.amount),
+              estimate: Number.isFinite(estimate) ? cents(estimate) : 0,
+              setAt: new Date(),
+            },
+          },
+        };
+      }
     }
     if (!update) {
       return NextResponse.json({ error: "Invalid check-in" }, { status: 400 });

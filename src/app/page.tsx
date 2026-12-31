@@ -34,6 +34,7 @@ import { logicalToday } from "@/lib/dates";
 import SpendableCard from "@/components/SpendableCard";
 import DailySpendCard from "@/components/DailySpendCard";
 import VerdictLine from "@/components/VerdictLine";
+import TaxSettleCard from "@/components/TaxSettleCard";
 import RunwayCard from "@/components/RunwayCard";
 import MonthReviewCard from "@/components/MonthReviewCard";
 import CategoryTrendsCard from "@/components/CategoryTrendsCard";
@@ -176,6 +177,12 @@ export default function Home() {
     lastMonth !== undefined &&
     spendable.dayOfMonth <= 7 &&
     settings?.monthNotes?.[lastMonth.monthKey] === undefined;
+
+  // From February until it's paid, last year's tax sits near the top.
+  const now = logicalToday();
+  const lastTaxYear = now.getFullYear() - 1;
+  const showTaxSettle =
+    now.getMonth() >= 1 && tax.years.some((y) => y.year === lastTaxYear);
 
   const markNoSpend = async (dateKey: string, marked: boolean) => {
     const res = await fetch("/api/checkins", {
@@ -357,6 +364,11 @@ export default function Home() {
       {showReview ? (
         <motion.div variants={itemVariants}>
           <MonthReviewCard month={lastMonth} goal={spendable.goal} />
+        </motion.div>
+      ) : null}
+      {showTaxSettle ? (
+        <motion.div variants={itemVariants}>
+          <TaxSettleCard year={lastTaxYear} />
         </motion.div>
       ) : null}
       {cards.map((card) => {

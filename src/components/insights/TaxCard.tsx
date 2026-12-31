@@ -51,7 +51,9 @@ export default function TaxCard({
         </div>
         <div className="mt-2 grid grid-cols-3 gap-2">
           <div>
-            <div className="text-[10px] text-muted-foreground">Owed</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tax.final ? "Estimate" : "Owed"}
+            </div>
             <div className="text-base font-bold tabular-nums">
               {formatCurrency(tax.owed)}
             </div>

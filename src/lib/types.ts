@@ -63,6 +63,16 @@ export interface SettingsType {
   noSpendDays?: string[];
   /** Closing note per month ("YYYY-MM"); a key means the month is closed. */
   monthNotes?: Record<string, string>;
+  /** Accountant's "still to pay" per finished tax year ("2026"). */
+  taxFinals?: Record<string, TaxFinal>;
+}
+
+export interface TaxFinal {
+  amount: number;
+  /** What the app estimated at that moment. */
+  estimate: number;
+  /** Payments entered after this count against the amount. */
+  setAt: string;
 }
 
 /** A pinned shortcut in the add-transaction sheet. */
